@@ -32,8 +32,8 @@ const obsidian = { TFile, TFolder, Notice: class { constructor() {} },
     });
     return out;
   } };
-const source = fs.readFileSync(path.join(__dirname, "blg-pin-board.js"), "utf8");
-const bundle = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "blg-pin-board.js"), "utf8");
+const bundle = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 
 /* Paridad: el módulo va incrustado en main.js ANTES del marcador de drops
    (drops debe seguir siendo marker→EOF para test-folder-drops.js). */

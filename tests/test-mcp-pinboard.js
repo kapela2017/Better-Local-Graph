@@ -22,7 +22,7 @@ class FakePlugin {
   async onunload() {}
 }
 
-const source = fs.readFileSync(path.join(__dirname, "blg-mcp-server.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-server.js"), "utf8");
 const context = {
   module: { exports: { default: FakePlugin } },
   require(name) {

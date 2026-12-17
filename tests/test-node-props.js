@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
-const bundle = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+const bundle = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 const helperNames = ["_blgTagsModelValue", "_blgTagify", "_blgTagAppend"];
 const helperSource = helperNames.map(name => {
   const line = bundle.split("\n").find(text => text.startsWith(`function ${name}(`));

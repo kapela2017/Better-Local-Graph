@@ -177,9 +177,9 @@
 .blg-drops-folder-count { display: block; color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .blg-drops-confirm { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .blg-drops-color-input { display: block; width: 100%; height: 44px; padding: 3px; border: 1px solid var(--background-modifier-border); border-radius: 8px; background: var(--background-primary); cursor: pointer; margin: 10px 0 2px; }
-body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
-.blg-graph.blg-drops-grab, .blg-graph.blg-drops-grab canvas { cursor: grab !important; }
-.blg-graph.blg-drops-grabbing, .blg-graph.blg-drops-grabbing canvas { cursor: grabbing !important; }
+body.blg-drops-node-moving .coser-tooltip { visibility: hidden; }
+.blg-graph.blg-drops-grab, .blg-graph.blg-drops-grab canvas { cursor: grab; }
+.blg-graph.blg-drops-grabbing, .blg-graph.blg-drops-grabbing canvas { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) {
   .blg-drops-toggle { transition: none; }
 }
@@ -217,8 +217,6 @@ body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
   background: #ffffff;
   border: 1px solid #e5e5e5;
   border-radius: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: #c9c9d4 transparent;
 }
 
 .blg-mm-scroll::-webkit-scrollbar {
@@ -324,12 +322,12 @@ body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
 }
 
 /* el tema de Obsidian oscurece los inputs al pasar el mouse;
-   lo neutralizamos con !important para mantener el contraste */
-.blg-mm-search input:hover,
-.blg-mm-search input:focus {
-  background: #ffffff !important;
-  color: #222222 !important;
-  caret-color: #222222 !important;
+   el selector con el modal gana especificidad para mantener el contraste */
+.blg-mm-modal .blg-mm-search input:hover,
+.blg-mm-modal .blg-mm-search input:focus {
+  background: #ffffff;
+  color: #222222;
+  caret-color: #222222;
   border-color: #6c5ce7;
 }
 
@@ -545,7 +543,6 @@ body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
 .blg-mm-modal g.markmap-node.blg-mm-sew-pick .blg-mm-label {
   border-color: var(--blg-mm-sew-color, #e0245e);
   box-shadow: 0 0 0 2px rgba(224, 36, 94, 0.25);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blg-mm-sew-color, #e0245e) 35%, transparent);
   animation: blg-mm-sew-pick-pulse 1.4s ease-in-out infinite;
 }
 .blg-mm-modal g.markmap-node.blg-mm-sew-pick .blg-mm-root-label {
@@ -561,7 +558,14 @@ body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
 .blg-mm-modal .blg-mm-selfsew .blg-mm-label {
   border-color: var(--blg-mm-sew-color, #e0245e);
   box-shadow: 0 0 0 2px rgba(224, 36, 94, 0.25); /* fallback sin color-mix */
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--blg-mm-sew-color, #e0245e) 30%, transparent);
+}
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+  .blg-mm-modal g.markmap-node.blg-mm-sew-pick .blg-mm-label {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blg-mm-sew-color, #e0245e) 35%, transparent);
+  }
+  .blg-mm-modal .blg-mm-selfsew .blg-mm-label {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blg-mm-sew-color, #e0245e) 30%, transparent);
+  }
 }
 
 /* botón ojo activo en la barra de zoom del mapa mental */
@@ -757,7 +761,6 @@ body.blg-drops-node-moving .coser-tooltip { visibility: hidden !important; }
   max-height: 96px;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .blg-pin-card-preview::-webkit-scrollbar { width: 6px; height: 6px; }

@@ -14,8 +14,8 @@ class TFile {
   }
 }
 const obsidian = { TFile, TFolder, Notice: class { constructor() {} } };
-const source = fs.readFileSync(path.join(__dirname, "blg-folder-drops.js"), "utf8");
-const bundle = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "blg-folder-drops.js"), "utf8");
+const bundle = fs.readFileSync(path.join(__dirname, "..", "main.js"), "utf8");
 assert.equal(bundle.slice(bundle.indexOf("/* ============================================================\n   Better Local Graph — Gotas de ubicación")), source);
 const dict = {};
 vm.runInNewContext(bundle.slice(bundle.indexOf('var BLG_LANG="es";'), bundle.indexOf("function L(k)")) + "\nglobalThis.dict = BLG_T;", dict);

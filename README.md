@@ -115,6 +115,20 @@ Available tools: `blg_list_vaults`, `blg_exit_tag_view`, `blg_get_active_note_re
 - **AI tooltips:** the note content is sent to the OpenAI-compatible endpoint configured by the user, using the user's own API key (BYOK).
 - No telemetry, no background calls and no auto-update.
 
+## Filesystem, shell and clipboard access
+
+This plugin is desktop-only. Features that need Node.js APIs silently disable themselves when those APIs are unavailable.
+
+- **Filesystem (`fs`):**
+  - Animated backgrounds live in the plugin's own `backgrounds/` folder. The plugin lists, reads, writes and deletes `backgrounds/*.js` snippets, creates that folder if needed, and seeds three example snippets when it is empty.
+  - The multi-vault MCP gateway shares its session through `os.tmpdir()/better-local-graph-mcp/gateway-session.json` (override with `BLG_GATEWAY_STATE_DIR`). The directory is created with mode `0700` and the file with mode `0600`; it contains the gateway port and local authentication secrets. The gateway process creates, replaces and removes this file, and the embedded MCP server reads it.
+  - The plugin checks file existence for the optional `BLG_GATEWAY_NODE` executable and for `blg-mcp-gateway.js` inside the plugin folder.
+  - Vault notes and plugin settings (`data.json`) are read and written through Obsidian's vault and plugin APIs, not through direct `fs` access.
+- **Shell (`child_process`):** the plugin runs `node --version` to detect a system Node.js executable, and launches `node blg-mcp-gateway.js` as a detached local process bound to `127.0.0.1`. Both calls pass argument arrays without `shell: true` and without interpolating user commands.
+- **Clipboard:** the clipboard is written only after an explicit user action — “Copy as tag”, copy path (`P` over a node), TaskNotes reconnect diagnostics, and “MCP: copy agent prompt” (Electron clipboard with a `navigator.clipboard` and manual-copy fallback). The MCP prompt includes the local gateway URL and token so it can be pasted into an AI agent.
+- **Vault enumeration (`blg_search_content`):** each search calls Obsidian's `getMarkdownFiles()` on demand; there is no persistent index and search does not write to the vault. It honors excluded folders, skips files larger than 2 MB, reads through the vault cache, scans at most `maxFiles` notes (default 5000, maximum 50000), and with `scope: "view"` limits the scan to notes in the active graph or pin board.
+- **Dynamic code execution (`new Function`):** the minified core artifact — which contains bundled third-party libraries — uses `new Function` to load its embedded layout bundle. The Animated backgrounds feature also executes user-created `backgrounds/*.js` snippets with `new Function`, passing Node's `require`; only create or edit snippets you trust.
+
 ## Build
 
 This repository distributes the runnable bundle. There is no TypeScript source or sourcemap for the minified core: `src/core.bundle.js` is that core, preserved byte for byte as a build artifact, and its original source is unavailable.

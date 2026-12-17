@@ -73,7 +73,7 @@ async function testDynamicPorts() {
     async onload() {}
     async onunload() {}
   }
-  const source = fs.readFileSync(path.join(__dirname, "blg-mcp-server.js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-server.js"), "utf8");
   const context = {
     module: { exports: { default: FakePlugin } },
     require,
@@ -128,7 +128,7 @@ async function testEmbeddedGatewayIntegration() {
     async onload() {}
     async onunload() {}
   }
-  const source = fs.readFileSync(path.join(__dirname, "blg-mcp-server.js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-server.js"), "utf8");
   const context = {
     module: { exports: { default: FakePlugin } },
     require,
@@ -139,7 +139,7 @@ async function testEmbeddedGatewayIntegration() {
     setInterval,
     clearTimeout,
     clearInterval,
-    __dirname
+    __dirname: path.join(__dirname, "..")
   };
   context.globalThis = context;
   vm.runInNewContext(source, context, { filename: "blg-mcp-server.js" });
@@ -240,7 +240,7 @@ async function testGateway() {
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "blg-gateway-test-"));
   let childLog = "";
   function spawnGateway() {
-    const proc = spawn(process.execPath, [path.join(__dirname, "blg-mcp-gateway.js")], {
+    const proc = spawn(process.execPath, [path.join(__dirname, "..", "blg-mcp-gateway.js")], {
       env: Object.assign({}, process.env, {
         BLG_GATEWAY_PORT: String(gatewayPort),
         BLG_GATEWAY_STATE_DIR: stateDir,
