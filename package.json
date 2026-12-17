@@ -1,0 +1,10 @@
+{
+  "name": "better-local-graph",
+  "version": "3.2.2",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/build.mjs --check",
+    "test": "node test-mcp-multivault.js && node test-mcp-search.js && node test-mcp-pinboard.js && node test-pin-board.js && node test-folder-drops.js && node test-node-props.js && node test-tag-mindmap.js"
+  }
+}
