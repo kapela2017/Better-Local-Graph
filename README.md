@@ -48,11 +48,11 @@ No more generic graphs. Your agent knows your current project structure because 
 ### From GitHub Release
 
 1. Go to [Releases](https://github.com/kapela2017/Better-Local-Graph/releases) and open the release for the version you want.
-2. Download these four files from the release assets: `main.js`, `manifest.json`, `styles.css` and `blg-mcp-gateway.js`.
-3. Create the folder `.obsidian/plugins/better-local-graph/` inside your vault and put the four files there.
+2. Download the three supported release assets: `main.js`, `manifest.json` and `styles.css`.
+3. Create the folder `.obsidian/plugins/better-local-graph/` inside your vault and put the three files there.
 4. Enable the plugin in **Settings → Community plugins**.
 
-There is no zip: the release ships the files separately, exactly as Obsidian expects them.
+There is no zip: the release ships the three files separately, exactly as Obsidian expects them. The multi-vault MCP gateway source is included inside `main.js`; no auxiliary plugin file is needed.
 
 ### From Source (development)
 
@@ -61,6 +61,7 @@ This repository distributes the assembled bundle, not a TypeScript project. See 
 ```bash
 git clone --branch entrevista --single-branch https://github.com/kapela2017/Better-Local-Graph.git
 cd Better-Local-Graph
+npm ci
 npm run check
 npm test
 ```
@@ -122,9 +123,9 @@ This plugin is desktop-only. Features that need Node.js APIs silently disable th
 - **Filesystem (`fs`):**
   - Animated backgrounds live in the plugin's own `backgrounds/` folder. The plugin lists, reads, writes and deletes `backgrounds/*.js` snippets, creates that folder if needed, and seeds three example snippets when it is empty.
   - The multi-vault MCP gateway shares its session through `os.tmpdir()/better-local-graph-mcp/gateway-session.json` (override with `BLG_GATEWAY_STATE_DIR`). The directory is created with mode `0700` and the file with mode `0600`; it contains the gateway port and local authentication secrets. The gateway process creates, replaces and removes this file, and the embedded MCP server reads it.
-  - The plugin checks file existence for the optional `BLG_GATEWAY_NODE` executable and for `blg-mcp-gateway.js` inside the plugin folder.
+  - The plugin checks file existence for the optional `BLG_GATEWAY_NODE` executable.
   - Vault notes and plugin settings (`data.json`) are read and written through Obsidian's vault and plugin APIs, not through direct `fs` access.
-- **Shell (`child_process`):** the plugin runs `node --version` to detect a system Node.js executable, and launches `node blg-mcp-gateway.js` as a detached local process bound to `127.0.0.1`. Both calls pass argument arrays without `shell: true` and without interpolating user commands.
+- **Shell (`child_process`):** the plugin runs `node --version` to detect a system Node.js executable, and launches the embedded gateway with `node -` as a detached local process bound to `127.0.0.1`. The gateway source is written to the child's standard input. Both calls pass argument arrays without `shell: true` and without interpolating user commands.
 - **Clipboard:** the clipboard is written only after an explicit user action — “Copy as tag”, copy path (`P` over a node), TaskNotes reconnect diagnostics, and “MCP: copy agent prompt” (Electron clipboard with a `navigator.clipboard` and manual-copy fallback). The MCP prompt includes the local gateway URL and token so it can be pasted into an AI agent.
 - **Vault enumeration (`blg_search_content`):** each search calls Obsidian's `getMarkdownFiles()` on demand; there is no persistent index and search does not write to the vault. It honors excluded folders, skips files larger than 2 MB, reads through the vault cache, scans at most `maxFiles` notes (default 5000, maximum 50000), and with `scope: "view"` limits the scan to notes in the active graph or pin board.
 - **Dynamic code execution (`new Function`):** the minified core artifact — which contains bundled third-party libraries — uses `new Function` to load its embedded layout bundle. The Animated backgrounds feature also executes user-created `backgrounds/*.js` snippets with `new Function`, passing Node's `require`; only create or edit snippets you trust.
@@ -143,7 +144,7 @@ The build uses Node.js only, with no npm dependencies. It assembles `main.js` in
 6. `blg-pin-board.js`
 7. `blg-folder-drops.js`
 
-Module line endings are normalized in memory; source files are not rewritten. No separators are added except the explicit newline between the pin-board and folder-drops modules. The markmap vendor is embedded in `main.js`; the original `blg-vendor-markmap.js` remains in the repository for traceability. `blg-mcp-gateway.js` is intentionally **not** embedded: it is the standalone local process launched by the embedded MCP server for multi-vault routing.
+Module line endings are normalized in memory; source files are not rewritten. No separators are added except the explicit newline between the pin-board and folder-drops modules. The markmap vendor is embedded in `main.js`; the original `blg-vendor-markmap.js` remains in the repository for traceability. The build also embeds the `blg-mcp-gateway.js` source inside the MCP module, so `main.js` can launch the multi-vault gateway without a separate release asset; the standalone file remains in the repository for development and tests.
 
 ```bash
 # Assemble main.js
@@ -153,7 +154,15 @@ node scripts/build.mjs
 node scripts/build.mjs --check
 ```
 
-A release distributes `main.js`, `manifest.json`, `styles.css` and `blg-mcp-gateway.js`.
+A release distributes only `main.js`, `manifest.json` and `styles.css`. When a new release is published, the `Release assets` GitHub Actions workflow checks out its tag, runs `npm ci`, `npm run check` and `npm test`, generates build provenance attestations with `actions/attest`, uploads those three files and downloads them again to compare their bytes. Only after that verification does it remove the legacy `blg-mcp-gateway.js` asset if present; it never deletes other assets. The workflow must be present on the repository's default branch to handle `release: published` events.
+
+Always publish a new immutable tag whose version matches `manifest.json`, `package.json`, `package-lock.json` and `versions.json`. Do not move or reuse an older tag: the workflow intentionally checks out the release tag so the reviewed source and the published assets refer to the same version.
+
+To verify a downloaded release asset:
+
+```bash
+gh attestation verify main.js --repo kapela2017/Better-Local-Graph
+```
 
 ## Origin and my contribution
 

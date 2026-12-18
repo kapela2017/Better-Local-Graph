@@ -34,6 +34,9 @@
   try { path = require("path"); } catch (_) {}
   try { childProcess = require("child_process"); } catch (_) {}
 
+  /* build.mjs sustituye este marcador por el código fuente del gateway. */
+  var EMBEDDED_GATEWAY_SOURCE = null; /* __BLG_EMBED_GATEWAY_SOURCE__ */
+
   /* ---------- cliente del gateway multi-bóveda ----------
      El gateway mantiene una URL/token estables para el agente; cada instancia
      del plugin expone su servidor real en el primer puerto libre posterior a
@@ -136,7 +139,7 @@
   }
 
   /* Nunca usar process.execPath: en Obsidian es Obsidian.exe y, si Electron no
-     entra en modo Node, la app intenta "abrir" blg-mcp-gateway.js como archivo.
+     entra en modo Node, la app intenta abrir el gateway como archivo.
      El sidecar requiere un Node real del sistema (o BLG_GATEWAY_NODE explícito). */
   function findNodeExecutable() {
     try {
@@ -150,6 +153,17 @@
     return null;
   }
 
+  function gatewaySource(opts) {
+    if (typeof EMBEDDED_GATEWAY_SOURCE === "string" && EMBEDDED_GATEWAY_SOURCE) return EMBEDDED_GATEWAY_SOURCE;
+    /* Fallback solo para pruebas con el módulo sin ensamblar. */
+    try {
+      var gatewayDir = opts.gatewayDir || (typeof __dirname !== "undefined" ? __dirname : "");
+      var gatewayPath = path.join(gatewayDir, "blg-mcp-gateway.js");
+      if (fs.existsSync(gatewayPath)) return fs.readFileSync(gatewayPath, "utf8");
+    } catch (_) {}
+    return "";
+  }
+
   function defaultGatewayClient(opts) {
     var stateDir = gatewayStateDir();
     function status(session, timeoutMs) {
@@ -158,16 +172,14 @@
     return {
       ensure: async function () {
         if (!fs || !os || !path || !childProcess) throw new Error("Node child_process/fs no disponibles");
-        var gatewayDir = opts.gatewayDir || (typeof __dirname !== "undefined" ? __dirname : "");
-        var gatewayPath = path.join(gatewayDir, "blg-mcp-gateway.js");
         var deadline = Date.now() + (opts.ensureTimeoutMs || GATEWAY_ENSURE_TIMEOUT_MS);
         var session = readGatewaySession(stateDir), spawned = false, lastError = null;
-        // Si otro proceso ya publicó el gateway, úsalo aunque el archivo auxiliar
-        // no esté en la ruta calculada (p. ej. arranque manual o despliegue parcial).
+        // Si otro proceso ya publicó el gateway, úsalo aunque el bundle no lo haya arrancado.
         if (session && session.port === opts.gatewayPort) {
           try { await status(session, 1500); return session; } catch (e) { lastError = e; }
         }
-        if (!fs.existsSync(gatewayPath)) throw new Error("Falta blg-mcp-gateway.js en la carpeta del plugin (" + gatewayPath + "); vuelve a desplegar los 4 archivos de la release");
+        var source = gatewaySource(opts);
+        if (!source) throw new Error("Falta el código del gateway MCP en main.js; regenera el bundle con npm run build");
         var nodeExe = findNodeExecutable();
         if (!nodeExe) throw new Error("No se encontró Node.js en PATH; instala Node.js o define BLG_GATEWAY_NODE para lanzar el gateway MCP");
         while (Date.now() < deadline) {
@@ -186,12 +198,17 @@
                 BLG_GATEWAY_PORT: String(opts.gatewayPort),
                 BLG_GATEWAY_STATE_DIR: stateDir
               });
-              var child = childProcess.spawn(nodeExe, [gatewayPath], {
+              var child = childProcess.spawn(nodeExe, ["-"], {
                 detached: true,
-                stdio: "ignore",
+                stdio: ["pipe", "ignore", "ignore"],
                 windowsHide: true,
                 env: env
               });
+              if (child.on) child.on("error", function () {});
+              if (child.stdin) {
+                child.stdin.on("error", function () {});
+                child.stdin.end(source, "utf8");
+              }
               child.unref();
             } catch (e) { lastError = e; }
           }

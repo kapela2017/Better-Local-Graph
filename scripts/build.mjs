@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const check = process.argv.includes("--check");
 const unknownArgs = process.argv.slice(2).filter((arg) => arg !== "--check");
+const GATEWAY_SOURCE_MARKER = "var EMBEDDED_GATEWAY_SOURCE = null; /* __BLG_EMBED_GATEWAY_SOURCE__ */";
 
 function fail(message) {
   throw new Error(message);
@@ -34,6 +35,18 @@ function readModule(relative) {
 
 function sha256(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
+}
+
+function injectGatewaySource(moduleBuffer, gatewayBuffer) {
+  const text = moduleBuffer.toString("utf8");
+  if (text.split(GATEWAY_SOURCE_MARKER).length - 1 !== 1) {
+    fail("blg-mcp-server.js debe contener exactamente un marcador __BLG_EMBED_GATEWAY_SOURCE__");
+  }
+  const gatewaySource = gatewayBuffer.toString("utf8")
+    .replace(/\r\n/g, "\n")
+    .replace(/^#!.*\n/, "");
+  const replacement = "var EMBEDDED_GATEWAY_SOURCE = " + JSON.stringify(gatewaySource) + ";";
+  return Buffer.from(text.replace(GATEWAY_SOURCE_MARKER, replacement), "utf8");
 }
 
 function validateManifest() {
@@ -65,10 +78,11 @@ function validateManifest() {
 }
 
 function assemble() {
+  const gatewaySource = readModule("blg-mcp-gateway.js");
   const inputs = [
     { file: "src/core.bundle.js", read: readRaw },
     { file: "src/vendor-markmap.inline.js", read: readRaw },
-    { file: "blg-mcp-server.js", read: readModule },
+    { file: "blg-mcp-server.js", read: () => injectGatewaySource(readModule("blg-mcp-server.js"), gatewaySource) },
     { file: "blg-backgrounds.js", read: readModule },
     { file: "blg-tag-mindmap.js", read: readModule },
     { file: "blg-pin-board.js", read: readModule },
@@ -106,6 +120,8 @@ function validateAssembly(assembled) {
   }
 
   if (!text.includes("__BLG_MARKMAP_VENDOR")) fail("Falta __BLG_MARKMAP_VENDOR en el bundle ensamblado");
+  if (text.includes("__BLG_EMBED_GATEWAY_SOURCE__")) fail("El marcador del gateway no fue sustituido en main.js");
+  if (!text.includes("better-local-graph-mcp-gateway")) fail("Falta el código del gateway embebido en main.js");
   for (const required of ["manifest.json", "styles.css", "LICENSE", "README.md", "blg-mcp-gateway.js"]) requireFile(required);
   validateManifest();
 }

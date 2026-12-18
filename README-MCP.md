@@ -1,7 +1,7 @@
 # Better Local Graph — Embedded MCP Server
 
 ## Installation
-1. Copy `main.js`, `manifest.json`, `styles.css`, `blg-mcp-server.js` and `blg-mcp-gateway.js` to `<vault>/.obsidian/plugins/better-local-graph/` (the deploy script does this).
+1. Install the release assets `main.js`, `manifest.json` and `styles.css` in `<vault>/.obsidian/plugins/better-local-graph/` (the local deploy script also copies development sources when present). The gateway is embedded in `main.js`.
 2. Reload Obsidian or disable/enable the plugin.
 3. Console (Ctrl+Shift+I): the vault logs its internal port (`27126+`) and its registration with the gateway at `http://127.0.0.1:27125/mcp`.
 
@@ -56,7 +56,7 @@ WSL2 `127.0.0.1` does not point to Windows. Enable `networkingMode=mirrored` in 
 All vault tools accept `vault` (`id` or exact path). With one active vault it is optional; with several it is required so writes cannot target the wrong vault.
 
 ## Maintenance
-The server is injected into `main.js` from `blg-mcp-server.js`; `blg-mcp-gateway.js` is a separate runtime process copied by the deploy script. If you regenerate `main.js`, run `npm run build` so the server block is embedded in the expected order.
+The server is injected into `main.js` from `blg-mcp-server.js`, and `scripts/build.mjs` embeds the `blg-mcp-gateway.js` source inside that block so the gateway runs as a detached `node -` process without a separate plugin file. If you regenerate `main.js`, run `npm run build` so the server and embedded gateway are up to date.
 
 ## Quick test
 ```bash

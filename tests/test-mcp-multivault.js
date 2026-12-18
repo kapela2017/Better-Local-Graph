@@ -128,7 +128,14 @@ async function testEmbeddedGatewayIntegration() {
     async onload() {}
     async onunload() {}
   }
-  const source = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-server.js"), "utf8");
+  const rawSource = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-server.js"), "utf8");
+  const marker = "var EMBEDDED_GATEWAY_SOURCE = null; /* __BLG_EMBED_GATEWAY_SOURCE__ */";
+  assert.equal(rawSource.split(marker).length - 1, 1, "el servidor debe exponer un único marcador para embeber el gateway");
+  const gatewaySource = fs.readFileSync(path.join(__dirname, "..", "blg-mcp-gateway.js"), "utf8")
+    .replace(/\r\n/g, "\n")
+    .replace(/^#!.*\n/, "");
+  const source = rawSource.replace(marker, "var EMBEDDED_GATEWAY_SOURCE = " + JSON.stringify(gatewaySource) + ";");
+  const noGatewayDir = fs.mkdtempSync(path.join(os.tmpdir(), "blg-no-gateway-file-"));
   const context = {
     module: { exports: { default: FakePlugin } },
     require,
@@ -139,7 +146,7 @@ async function testEmbeddedGatewayIntegration() {
     setInterval,
     clearTimeout,
     clearInterval,
-    __dirname: path.join(__dirname, "..")
+    __dirname: noGatewayDir
   };
   context.globalThis = context;
   vm.runInNewContext(source, context, { filename: "blg-mcp-server.js" });
@@ -230,8 +237,9 @@ async function testEmbeddedGatewayIntegration() {
       } catch (_) { return true; }
     }, 3000, 50).catch(() => {});
     fs.rmSync(stateDir, { recursive: true, force: true });
+    fs.rmSync(noGatewayDir, { recursive: true, force: true });
   }
-  console.log("ok - módulo embebido: autoarranque, registro real y cierre 2→1→0");
+  console.log("ok - módulo embebido: gateway incrustado sin archivo auxiliar, autoarranque y cierre 2→1→0");
 }
 
 /* ---------- standalone persistent gateway ---------- */
