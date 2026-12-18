@@ -154,7 +154,9 @@ node scripts/build.mjs
 node scripts/build.mjs --check
 ```
 
-A release distributes only `main.js`, `manifest.json` and `styles.css`. The `Release assets` GitHub Actions workflow checks out the release tag, runs `npm ci`, `npm run check` and `npm test`, generates build provenance attestations with `actions/attest`, removes unsupported assets and uploads those three files. The workflow must be present on the repository's default branch to handle `release: published` events.
+A release distributes only `main.js`, `manifest.json` and `styles.css`. When a new release is published, the `Release assets` GitHub Actions workflow checks out its tag, runs `npm ci`, `npm run check` and `npm test`, generates build provenance attestations with `actions/attest`, uploads those three files and downloads them again to compare their bytes. Only after that verification does it remove the legacy `blg-mcp-gateway.js` asset if present; it never deletes other assets. The workflow must be present on the repository's default branch to handle `release: published` events.
+
+Always publish a new immutable tag whose version matches `manifest.json`, `package.json`, `package-lock.json` and `versions.json`. Do not move or reuse an older tag: the workflow intentionally checks out the release tag so the reviewed source and the published assets refer to the same version.
 
 To verify a downloaded release asset:
 

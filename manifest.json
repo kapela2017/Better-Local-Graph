@@ -1,9 +1,9 @@
 {
   "id": "better-local-graph",
   "name": "Better Local Graph",
-  "version": "3.2.4",
+  "version": "3.2.5",
   "minAppVersion": "1.4.11",
-  "description": "Turn the local graph into live project context: sew parent-child notes with the sewing property, bookmark nodes, cross-reference tags, and expose your graph to AI agents through the built-in MCP server. Lucide icons, arrows, age colors, EN/ES.",
+  "description": "Turn your local graph into live project context: sew related notes, bookmark nodes, explore tags, and expose the graph to AI agents through a built-in MCP server.",
   "author": "Pablo Zambrano",
   "isDesktopOnly": true
 }

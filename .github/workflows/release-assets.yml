@@ -3,15 +3,9 @@ name: Release assets
 on:
   release:
     types: [published]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing release tag to rebuild, attest and upload
-        required: true
-        type: string
 
 concurrency:
-  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-assets-${{ github.event.release.tag_name }}
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +16,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
       - name: Validate release tag
         shell: bash
@@ -33,13 +27,13 @@ jobs:
           fi
 
       - name: Checkout release tag
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           package-manager-cache: false
@@ -52,11 +46,18 @@ jobs:
         run: |
           set -euo pipefail
           node - <<'NODE'
-          const manifestVersion = require("./manifest.json").version;
-          const packageVersion = require("./package.json").version;
+          const manifest = require("./manifest.json");
+          const pkg = require("./package.json");
+          const lock = require("./package-lock.json");
+          const versions = require("./versions.json");
           const tag = process.env.RELEASE_TAG;
-          if (manifestVersion !== tag || packageVersion !== tag) {
-            console.error(`Version mismatch: tag=${tag} manifest=${manifestVersion} package=${packageVersion}`);
+          const lockRootVersion = lock.packages && lock.packages[""] && lock.packages[""].version;
+          if (manifest.version !== tag || pkg.version !== tag || lock.version !== tag || lockRootVersion !== tag) {
+            console.error(`Version mismatch: tag=${tag} manifest=${manifest.version} package=${pkg.version} lock=${lock.version} lockRoot=${lockRootVersion}`);
+            process.exit(1);
+          }
+          if (versions[tag] !== manifest.minAppVersion) {
+            console.error(`Minimum Obsidian version mismatch: tag=${tag} versions.json=${versions[tag]} manifest=${manifest.minAppVersion}`);
             process.exit(1);
           }
           NODE
@@ -66,29 +67,12 @@ jobs:
         run: npm test
 
       - name: Generate build provenance attestation
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             main.js
             manifest.json
             styles.css
-
-      - name: Remove unsupported release assets
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
-            --jq '.assets[].name' | while IFS= read -r name; do
-              case "${name}" in
-                main.js|manifest.json|styles.css) ;;
-                *)
-                  echo "Removing unsupported release asset: ${name}"
-                  gh release delete-asset "${RELEASE_TAG}" "${name}" --repo "${GITHUB_REPOSITORY}" --yes
-                  ;;
-              esac
-            done
 
       - name: Upload supported release assets
         shell: bash
@@ -98,3 +82,31 @@ jobs:
           set -euo pipefail
           gh release upload "${RELEASE_TAG}" main.js manifest.json styles.css \
             --repo "${GITHUB_REPOSITORY}" --clobber
+
+      - name: Verify uploaded release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verify_dir="$(mktemp -d)"
+          trap 'rm -rf "${verify_dir}"' EXIT
+          gh release download "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --dir "${verify_dir}" \
+            --pattern main.js --pattern manifest.json --pattern styles.css
+          for file in main.js manifest.json styles.css; do
+            cmp -- "${file}" "${verify_dir}/${file}"
+          done
+
+      - name: Remove legacy gateway asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          legacy_asset="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
+            --jq '.assets[] | select(.name == "blg-mcp-gateway.js") | .name')"
+          if [[ -n "${legacy_asset}" ]]; then
+            gh release delete-asset "${RELEASE_TAG}" blg-mcp-gateway.js \
+              --repo "${GITHUB_REPOSITORY}" --yes
+          fi
